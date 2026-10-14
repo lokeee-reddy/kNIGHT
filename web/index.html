@@ -1,0 +1,455 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Offline AI Coding Assistant</title>
+  <style>
+    :root {
+      --bg: #0f1117;
+      --panel: #161922;
+      --border: #232838;
+      --accent: #2563eb;
+      --accent-hover: #1d4ed8;
+      --text: #e2e8f0;
+      --text-muted: #94a3b8;
+      --code-bg: #090b10;
+      --user-msg: #1e293b;
+      --bot-msg: #161922;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+      overflow: hidden;
+    }
+    header {
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 1.05rem;
+    }
+    .badge {
+      background: #065f46;
+      color: #34d399;
+      font-size: 0.72rem;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    .header-actions {
+      display: flex;
+      gap: 8px;
+    }
+    button.btn-sm {
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button.btn-sm:hover { background: #334155; }
+    #settings-drawer {
+      display: none;
+      background: #11141d;
+      border-bottom: 1px solid var(--border);
+      padding: 14px 20px;
+      font-size: 0.85rem;
+    }
+    #settings-drawer.open { display: block; }
+    .setting-group { margin-bottom: 10px; }
+    .setting-group label { display: block; margin-bottom: 4px; color: var(--text-muted); font-weight: 600; }
+    .setting-group textarea {
+      width: 100%;
+      height: 80px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px;
+      border-radius: 6px;
+      font-size: 0.8rem;
+      font-family: inherit;
+      resize: vertical;
+    }
+    main {
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      max-width: 900px;
+      width: 100%;
+      margin: 0 auto;
+    }
+    .message {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-width: 100%;
+      padding: 14px 18px;
+      border-radius: 8px;
+      line-height: 1.55;
+      font-size: 0.93rem;
+    }
+    .message.user {
+      background: var(--user-msg);
+      align-self: flex-end;
+      border: 1px solid #334155;
+      max-width: 80%;
+    }
+    .message.assistant {
+      background: var(--bot-msg);
+      align-self: flex-start;
+      border: 1px solid var(--border);
+      width: 100%;
+    }
+    .sender-title {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+    }
+    pre {
+      background: var(--code-bg);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 12px;
+      overflow-x: auto;
+      margin: 8px 0;
+      position: relative;
+    }
+    code {
+      font-family: "Consolas", "Monaco", "Courier New", monospace;
+      font-size: 0.88rem;
+      color: #38bdf8;
+    }
+    .copy-btn {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: #1e293b;
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      padding: 4px 8px;
+      border-radius: 4px;
+      font-size: 0.75rem;
+      cursor: pointer;
+    }
+    .copy-btn:hover { color: var(--text); background: #334155; }
+    footer {
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      padding: 14px 20px;
+    }
+    .input-container {
+      max-width: 900px;
+      margin: 0 auto;
+      display: flex;
+      gap: 10px;
+    }
+    textarea#user-input {
+      flex: 1;
+      height: 48px;
+      max-height: 140px;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 12px 14px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-family: inherit;
+      resize: none;
+      outline: none;
+    }
+    textarea#user-input:focus { border-color: var(--accent); }
+    button#send-btn {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 0 20px;
+      border-radius: 8px;
+      font-size: 0.95rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    button#send-btn:hover { background: var(--accent-hover); }
+    button#send-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+    .quick-bar {
+      max-width: 900px;
+      margin: 0 auto 8px auto;
+      display: flex;
+      gap: 6px;
+      overflow-x: auto;
+      padding-bottom: 4px;
+    }
+    .chip {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+      font-size: 0.75rem;
+      padding: 4px 10px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .chip:hover { color: var(--text); border-color: #475569; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <span>⚡ Offline AI Coding Assistant</span>
+      <span class="badge">100% Offline</span>
+    </div>
+    <div class="header-actions">
+      <button class="btn-sm" id="toggle-settings">⚙ Settings</button>
+      <button class="btn-sm" id="clear-chat">Clear Chat</button>
+    </div>
+  </header>
+
+  <div id="settings-drawer">
+    <div class="setting-group">
+      <label>System Prompt (Enforces Outputting Code First Without Chit-chat):</label>
+      <textarea id="system-prompt"></textarea>
+    </div>
+    <div style="display:flex; justify-content:space-between; align-items:center;">
+      <span style="color:var(--text-muted); font-size:0.75rem;">Changes take effect immediately on your next message.</span>
+      <button class="btn-sm" id="reset-prompt">Reset to Default</button>
+    </div>
+  </div>
+
+  <main id="chat-box">
+    <div class="message assistant">
+      <span class="sender-title">Assistant</span>
+      <div>Ready to code offline. Request a Python script, Java algorithm, or HTML/CSS/JS page. Code will be generated first.</div>
+    </div>
+  </main>
+
+  <footer>
+    <div class="quick-bar">
+      <div class="chip" data-prompt="Write a Python script for Binary Search with an example.">Binary Search (Python)</div>
+      <div class="chip" data-prompt="Write a Java Quicksort implementation with a test main method.">Quicksort (Java)</div>
+      <div class="chip" data-prompt="Create a clean stopwatch webpage in a single HTML file with inline CSS and JS.">Stopwatch (HTML)</div>
+      <div class="chip" data-prompt="Write a Python script to find all prime numbers up to N using Sieve of Eratosthenes.">Primes (Python)</div>
+    </div>
+    <div class="input-container">
+      <textarea id="user-input" placeholder="Ask for code (e.g. 'Write a Python script to parse a CSV file and sum column 2')..."></textarea>
+      <button id="send-btn">Send</button>
+    </div>
+  </footer>
+
+  <script>
+    const DEFAULT_SYSTEM_PROMPT = `You are a small offline coding assistant. You write simple Python and Java algorithms and basic HTML/CSS/JS.
+
+CRITICAL INSTRUCTION - OUTPUT CODE FIRST:
+1. Start your response IMMEDIATELY with the markdown code block (\`\`\`language ... \`\`\`) as the very first characters of your output.
+2. Do NOT output any introductory text, greetings, pleasantries, or explanations before the code block.
+3. Keep code short, clean, and beginner-friendly:
+   - Python: use only the standard library, write a complete runnable script with an example call at the bottom.
+   - Java: single self-contained class with a main method.
+   - HTML: one complete file with <!DOCTYPE html>, inline CSS and JS, no external links, CDNs, or libraries.
+4. EXPLANATION COMES AFTER CODE: Only after the code block is closed, provide at most 2 sentences of explanation if required.
+5. If the request is unclear, make a simple assumption and state it in one sentence AFTER the code block. If the task is too large, write the simplest working version and state what was omitted AFTER the code. Do not invent libraries or functions. Be concise.`;
+
+    const chatBox = document.getElementById('chat-box');
+    const userInput = document.getElementById('user-input');
+    const sendBtn = document.getElementById('send-btn');
+    const systemPromptEl = document.getElementById('system-prompt');
+    const settingsDrawer = document.getElementById('settings-drawer');
+    const toggleSettingsBtn = document.getElementById('toggle-settings');
+    const clearChatBtn = document.getElementById('clear-chat');
+    const resetPromptBtn = document.getElementById('reset-prompt');
+
+    // Load or initialize system prompt
+    const savedPrompt = localStorage.getItem('offline_ai_system_prompt');
+    systemPromptEl.value = savedPrompt || DEFAULT_SYSTEM_PROMPT;
+
+    // Fetch system_prompt.txt if present
+    fetch('/system_prompt.txt')
+      .then(r => r.ok ? r.text() : Promise.reject())
+      .then(text => {
+        if (!savedPrompt && text.trim()) {
+          systemPromptEl.value = text.trim();
+        }
+      })
+      .catch(() => {});
+
+    systemPromptEl.addEventListener('input', () => {
+      localStorage.setItem('offline_ai_system_prompt', systemPromptEl.value);
+    });
+
+    toggleSettingsBtn.addEventListener('click', () => {
+      settingsDrawer.classList.toggle('open');
+    });
+
+    resetPromptBtn.addEventListener('click', () => {
+      systemPromptEl.value = DEFAULT_SYSTEM_PROMPT;
+      localStorage.setItem('offline_ai_system_prompt', DEFAULT_SYSTEM_PROMPT);
+    });
+
+    clearChatBtn.addEventListener('click', () => {
+      chatBox.innerHTML = `
+        <div class="message assistant">
+          <span class="sender-title">Assistant</span>
+          <div>Chat cleared. Ready for your next coding request.</div>
+        </div>`;
+    });
+
+    // Quick chips
+    document.querySelectorAll('.chip').forEach(chip => {
+      chip.addEventListener('click', () => {
+        userInput.value = chip.getAttribute('data-prompt');
+        sendMessage();
+      });
+    });
+
+    // Auto-resize input
+    userInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        sendMessage();
+      }
+    });
+
+    function escapeHtml(str) {
+      return str.replace(/[&<>'"]/g, tag => ({
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        "'": '&#39;',
+        '"': '&quot;'
+      }[tag] || tag));
+    }
+
+    function renderMarkdown(content) {
+      // Simple code block renderer with copy button
+      const codeBlockRegex = /```([a-zA-Z0-9_-]*)\n([\s\S]*?)```/g;
+      let rendered = content.replace(codeBlockRegex, (match, lang, code) => {
+        const id = 'code-' + Math.random().toString(36).substring(2, 9);
+        return `<pre><button class="copy-btn" onclick="copyCode('${id}')">Copy</button><code id="${id}">${escapeHtml(code)}</code></pre>`;
+      });
+      return rendered.replace(/\n/g, '<br>');
+    }
+
+    window.copyCode = function(id) {
+      const codeEl = document.getElementById(id);
+      if (codeEl) {
+        navigator.clipboard.writeText(codeEl.innerText).then(() => {
+          const btn = codeEl.previousElementSibling;
+          if (btn) {
+            btn.innerText = 'Copied!';
+            setTimeout(() => { btn.innerText = 'Copy'; }, 1500);
+          }
+        });
+      }
+    };
+
+    let conversationHistory = [];
+
+    async function sendMessage() {
+      const text = userInput.value.trim();
+      if (!text || sendBtn.disabled) return;
+
+      // Add user message
+      const userDiv = document.createElement('div');
+      userDiv.className = 'message user';
+      userDiv.innerHTML = `<span class="sender-title">You</span><div>${escapeHtml(text).replace(/\n/g, '<br>')}</div>`;
+      chatBox.appendChild(userDiv);
+      userInput.value = '';
+
+      // Prepare assistant message container
+      const botDiv = document.createElement('div');
+      botDiv.className = 'message assistant';
+      botDiv.innerHTML = `<span class="sender-title">Assistant</span><div class="content"><i>Thinking...</i></div>`;
+      chatBox.appendChild(botDiv);
+      chatBox.scrollTop = chatBox.scrollHeight;
+
+      sendBtn.disabled = true;
+
+      conversationHistory.push({ role: 'user', content: text });
+
+      const messages = [
+        { role: 'system', content: systemPromptEl.value },
+        ...conversationHistory
+      ];
+
+      try {
+        const response = await fetch('/v1/chat/completions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            messages: messages,
+            temperature: 0.3,
+            stream: true
+          })
+        });
+
+        if (!response.ok) {
+          throw new Error('Server returned HTTP ' + response.status);
+        }
+
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let fullReply = '';
+        let contentEl = botDiv.querySelector('.content');
+        contentEl.innerHTML = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          const lines = chunk.split('\n');
+
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (trimmed.startsWith('data: ')) {
+              const dataStr = trimmed.slice(6);
+              if (dataStr === '[DONE]') break;
+              try {
+                const parsed = JSON.parse(dataStr);
+                const delta = parsed.choices?.[0]?.delta?.content;
+                if (delta) {
+                  fullReply += delta;
+                  contentEl.innerHTML = renderMarkdown(fullReply);
+                  chatBox.scrollTop = chatBox.scrollHeight;
+                }
+              } catch (err) {}
+            }
+          }
+        }
+
+        conversationHistory.push({ role: 'assistant', content: fullReply });
+      } catch (err) {
+        botDiv.querySelector('.content').innerHTML = `<span style="color:#ef4444;">Error: ${escapeHtml(err.message)}</span><br><span style="font-size:0.8rem; color:var(--text-muted);">Check that the launcher terminal is running.</span>`;
+      } finally {
+        sendBtn.disabled = false;
+        userInput.focus();
+      }
+    }
+
+    sendBtn.addEventListener('click', sendMessage);
+  </script>
+</body>
+</html>
