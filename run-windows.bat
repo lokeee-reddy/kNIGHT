@@ -62,18 +62,31 @@ if exist "%ROOT%bin\llamafile.exe" (
 if not defined ENGINE (
     echo.
     echo ============================================================
-    echo   ERROR: Engine binary not found in 'bin\'
+    echo   SETUP REQUIRED: Engine binary not found in 'bin\'
     echo ============================================================
     echo The offline engine binary was not found in the 'bin\' folder.
     echo.
-    echo To fix this:
-    echo 1. Connect to the internet once.
-    echo 2. Run the downloader: python setup\download_assets.py
-    echo    - Or manually copy 'llamafile.exe' into the 'bin\' folder.
-    echo.
-    echo Press any key to exit...
-    pause >nul
-    exit /b 1
+    set "DO_SETUP="
+    set /p "DO_SETUP=Would you like to automatically download assets now? [Y/n]: "
+    if "!DO_SETUP!"=="" set "DO_SETUP=Y"
+    if /i "!DO_SETUP!"=="Y" (
+        call "%ROOT%setup-windows.bat" --no-pause
+        if exist "%ROOT%bin\llamafile.exe" (
+            set "ENGINE=%ROOT%bin\llamafile.exe"
+        ) else if exist "%ROOT%bin\llamafile" (
+            copy /b "%ROOT%bin\llamafile" "%ROOT%bin\llamafile.exe" >nul 2>&1
+            if exist "%ROOT%bin\llamafile.exe" set "ENGINE=%ROOT%bin\llamafile.exe"
+        )
+    )
+    if not defined ENGINE (
+        echo.
+        echo [ERROR] Engine is still missing.
+        echo To fix manually: Connect to the internet and run setup-windows.bat
+        echo.
+        echo Press any key to exit...
+        pause >nul
+        exit /b 1
+    )
 )
 
 echo [i] Using engine: %ENGINE%
@@ -108,20 +121,36 @@ if exist "%MODEL_3B%" (
 if not defined SELECTED_MODEL (
     echo.
     echo ============================================================
-    echo   ERROR: No model file found in 'models\'
+    echo   SETUP REQUIRED: No model file found in 'models\'
     echo ============================================================
     echo Could not find any .gguf model file in the 'models\' folder.
     echo.
-    echo Expected model: models\qwen2.5-coder-1.5b-instruct-q4_k_m.gguf
-    echo.
-    echo To fix this:
-    echo 1. Connect to the internet once.
-    echo 2. Run: python setup\download_assets.py
-    echo    - This downloads the models and verifies file sizes.
-    echo.
-    echo Press any key to exit...
-    pause >nul
-    exit /b 1
+    set "DO_SETUP="
+    set /p "DO_SETUP=Would you like to automatically download models now? [Y/n]: "
+    if "!DO_SETUP!"=="" set "DO_SETUP=Y"
+    if /i "!DO_SETUP!"=="Y" (
+        call "%ROOT%setup-windows.bat" --no-pause
+        if exist "%MODEL_3B%" (
+            set "SELECTED_MODEL=%MODEL_3B%"
+            set "MODEL_NAME=Qwen2.5-Coder-3B [High Capacity]"
+        ) else if exist "%MODEL_15B%" (
+            set "SELECTED_MODEL=%MODEL_15B%"
+            set "MODEL_NAME=Qwen2.5-Coder-1.5B [Recommended for 4GB RAM]"
+        ) else if exist "%MODEL_05B%" (
+            set "SELECTED_MODEL=%MODEL_05B%"
+            set "MODEL_NAME=Qwen2.5-Coder-0.5B [Lightweight Fallback]"
+            set "IS_FALLBACK=1"
+        )
+    )
+    if not defined SELECTED_MODEL (
+        echo.
+        echo [ERROR] Model is still missing.
+        echo To fix manually: Connect to the internet and run setup-windows.bat
+        echo.
+        echo Press any key to exit...
+        pause >nul
+        exit /b 1
+    )
 )
 
 :LAUNCH_MODEL
